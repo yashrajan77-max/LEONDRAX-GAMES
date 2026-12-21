@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snake Arena Ultimate | LEONDRAX GAMES</title>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:#070916;
+ color:#f3f5ff;
+ font-family:Arial,sans-serif;
+}
+header{
+ padding:20px 12px;
+ text-align:center;
+ background:linear-gradient(135deg,#221337,#101d38);
+ border-bottom:1px solid #634d83;
+}
+.brand{
+ font-size:clamp(22px,6vw,34px);
+ font-weight:900;
+ letter-spacing:3px;
+ color:#ffd269;
+ text-shadow:0 0 20px #ffb32e77;
+}
+.sub{font-size:11px;letter-spacing:4px;color:#c4b2e9}
+main{max-width:850px;margin:auto;padding:12px}
+h1{text-align:center;font-size:30px;color:#70ffd2}
+h2{font-size:19px;margin:0 0 12px}
+.panel{
+ background:linear-gradient(145deg,#1b2239,#101426);
+ border:1px solid #39445f;
+ border-radius:18px;
+ padding:14px;
+ margin:12px 0;
+}
+.stats{
+ display:grid;
+ grid-template-columns:repeat(4,1fr);
+ gap:7px;
+ margin-bottom:12px;
+}
+.stat{
+ background:#171e32;
+ border:1px solid #36415c;
+ border-radius:12px;
+ text-align:center;
+ padding:10px 3px;
+}
+.stat small{display:block;color:#b9c7e1;font-size:11px}
+.stat b{display:block;font-size:22px;margin-top:5px}
+#coins{color:#ffd45b}
+#level{color:#70dcff}
+#score{color:#69ffad}
+#best{color:#d5a2ff}
+button,input{
+ font:inherit;
+ border:1px solid #475571;
+ border-radius:11px;
+ padding:11px;
+ color:white;
+ background:#252e48;
+}
+button{cursor:pointer;font-weight:bold}
+button:active{transform:scale(.96)}
+button:disabled{opacity:.45;cursor:default}
+.primary{
+ background:linear-gradient(135deg,#43efaf,#16a47e);
+ color:#06251a;border:0;
+}
+.purple{background:linear-gradient(135deg,#7042d1,#a83fba)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1;min-width:0}
+.arena{
+ position:relative;
+ border:2px solid #48e8b5;
+ border-radius:18px;
+ overflow:hidden;
+ box-shadow:0 0 25px #34efaa33;
+}
+canvas{
+ display:block;
+ width:100%;
+ height:auto;
+ touch-action:none;
+}
+.overlay{
+ position:absolute;
+ inset:0;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ background:#050916bb;
+ text-align:center;
+ pointer-events:none;
+}
+.overlay.hidden{display:none}
+.overlay h2{font-size:32px;color:#7dffd4}
+.controls{
+ display:grid;
+ grid-template-columns:repeat(3,58px);
+ justify-content:center;
+ gap:7px;
+ margin:14px 0;
+}
+.controls button{height:48px;font-size:23px;touch-action:none}
+.maps{
+ display:grid;
+ grid-template-columns:repeat(3,1fr);
+ gap:8px;
+}
+.map{font-size:13px;padding:12px 3px;min-height:75px}
+.map.active{border:2px solid #64ffc1}
+.map span{display:block;font-size:25px}
+#power,#status,#message{
+ text-align:center;
+ font-size:14px;
+ margin:10px 0;
+ color:#8debdc;
+}
+#message{color:#ffda75;min-height:18px}
+.help{font-size:14px;color:#c2cce1;line-height:1.7}
+.progress{
+ height:8px;
+ background:#222a40;
+ border-radius:10px;
+ overflow:hidden;
+ margin:8px 0;
+}
+#bar{
+ height:100%;
+ width:0;
+ background:linear-gradient(90deg,#43ffac,#64bfff);
+}
+footer{text-align:center;color:#8e9ab5;padding:20px;font-size:12px}
+@media(max-width:420px){
+ main{padding:8px}
+ .stat b{font-size:18px}
+ .row button{font-size:13px;padding:10px 5px}
+ .map{font-size:11px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<div class="brand">LEONDRAX GAMES</div>
+<div class="sub">ULTIMATE ARCADE</div>
+</header>
+
+<main>
+
+<h1>🐍 Snake Arena</h1>
+
+<div class="stats">
+<div class="stat"><small>🪙 Coins</small><b id="coins">0</b></div>
+<div class="stat"><small>⚡ Level</small><b id="level">1</b></div>
+<div class="stat"><small>🎯 Score</small><b id="score">0</b></div>
+<div class="stat"><small>🏆 Best</small><b id="best">0</b></div>
+</div>
+
+<div class="arena">
+<canvas id="board" width="720" height="720"></canvas>
+<div class="overlay" id="overlay">
+<div>
+<h2 id="ovTitle">SNAKE ARENA</h2>
+<p id="ovText">Start your adventure</p>
+</div>
+</div>
+</div>
+
+<div id="power">Power: None</div>
+<div class="progress"><div id="bar"></div></div>
+
+<div class="row">
+<button class="primary" id="solo">▶ Play Solo</button>
+<button id="pause">⏸ Pause</button>
+<button id="restart">↻ Restart</button>
+</div>
+
+<div class="controls">
+<div></div>
+<button data-dir="up">▲</button>
+<div></div>
+<button data-dir="left">◀</button>
+<button data-dir="down">▼</button>
+<button data-dir="right">▶</button>
+</div>
+
+<section class="panel">
+<h2>🌐 Online Multiplayer</h2>
+<div class="row">
+<button class="primary" id="host">Create Room</button>
+<button class="purple" id="join">Join Room</button>
+</div>
+<input id="roomInput" placeholder="Enter Room Code"
+maxlength="6" style="width:100%;margin-top:10px;text-transform:uppercase">
+<div id="status">Offline — Solo Mode</div>
+<div class="row">
+<button id="copy">Copy Code</button>
+<button id="leave">Leave Room</button>
+</div>
+<p class="help">
+Create Room से दोस्तों को बुलाएँ।
+एक रूम में अधिकतम 4 खिलाड़ी खेल सकते हैं।
+ऑनलाइन खेलने के लिए इंटरनेट जरूरी है।
+</p>
+</section>
+
+<section class="panel">
+<h2>🗺️ Adventure Maps</h2>
+<div class="maps" id="maps"></div>
+</section>
+
+<section class="panel">
+<h2>🎲 Lucky Dice</h2>
+<button class="purple" id="dice" style="width:100%">
+🎲 Roll Dice — 5 Coins
+</button>
+<div id="message"></div>
+</section>
+
+<section class="panel">
+<h2>📖 Game Guide</h2>
+<div class="help">
+🍎 Food खाने पर Snake बड़ा होगा।<br>
+🪙 Gold Coin से Wallet में Coins मिलेंगे।<br>
+🛡️ Shield एक टक्कर से बचाएगा।<br>
+🧲 Magnet पास के Coins खींचेगा।<br>
+⚡ Boost से Speed बढ़ेगी।<br>
+🌟 हर 5 Food पर नया Level मिलेगा।<br>
+🤖 Solo Mode में Computer Snakes होंगे।<br>
+🎁 Bonus Events में अतिरिक्त Coins मिलेंगे।<br>
+🎮 Swipe या Arrow Buttons से खेलें।
+</div>
+</section>
+
+</main>
+
+<footer>© LEONDRAX GAMES • Ultimate Snake Arena</footer>
+
+<script>
+const $=id=>document.getElementById(id);
+const canvas=$("board");
+const ctx=canvas.getContext("2d");
+const N=24,C=30,S=720;
+
+const maps=[
+ {name:"Neon Forest",icon:"🌿",bg:"#071e17",grid:"#164c35",glow:"#54ffab",cost:0},
+ {name:"Ocean City",icon:"🌊",bg:"#06172e",grid:"#154b70",glow:"#50dfff",cost:30},
+ {name:"Lava Zone",icon:"🌋",bg:"#2c100b",grid:"#682719",glow:"#ff8539",cost:60},
+ {name:"Galaxy",icon:"🌌",bg:"#160b2c",grid:"#402365",glow:"#c27cff",cost:100},
+ {name:"Ice World",icon:"❄️",bg:"#102633",grid:"#295568",glow:"#a0f4ff",cost:150},
+ {name:"Golden Zone",icon:"👑",bg:"#261b08",grid:"#59411c",glow:"#ffda62",cost:250}
+];
+
+let wallet=0,best=0,unlocked=[0],map=0;
+try{
+ const d=JSON.parse(localStorage.getItem("ld_ultimate")||"{}");
+ wallet=Math.max(0,Number(d.wallet)||0);
+ best=Math.max(0,Number(d.best)||0);
+ if(Array.isArray(d.unlocked)){
+  unlocked=[0,...d.unlocked.filter(i=>Number.isInteger(i)&&i>0&&i<maps.length)];
+ }
+ if(unlocked.includes(d.map))map=d.map;
+}catch(e){}
+
+function save(){
+ try{
+ localStorage.setItem("ld_ultimate",JSON.stringify({
+ wallet,best,unlocked,map
+ }));
+ }catch(e){}
+}
+
+let players={},items=[],particles=[];
+let role="solo",myId="me",room="";
+let playing=false,frame=0,timer=null;
+let peer=null,connections=[],hostConn=null;
+let lastReward=0,eventTicks=0;
+let state="ready";
+
+const palette=["#54ffab","#ff5378","#55bfff","#c47aff"];
+
+function message(t){$("message").textContent=t}
+function status(t){$("status").textContent=t}
+function overlay(t,s){
+ $("ovTitle").textContent=t;
+ $("ovText").textContent=s;
+ $("overlay").classList.remove("hidden");
+}
+function hide(){$("overlay").classList.add("hidden")}
+
+function same(a,b){
+ return a&&b&&a.x===b.x&&a.y===b.y;
+}
+
+function saveReward(){
+ const p=players[myId];
+ if(!p)return;
+ if(p.earned>lastReward){
+  wallet+=p.earned-lastReward;
+  lastReward=p.earned;
+ }
+ best=Math.max(best,p.score);
+ save();
+}
+
+function stats(){
+ const p=players[myId];
+ $("coins").textContent=wallet;
+ $("best").textContent=best;
+ $("score").textContent=p?p.score:0;
+ $("level").textContent=p?p.level:1;
+ $("bar").style.width=p?(p.eaten%5)*20+"%":"0%";
+ $("power").textContent="Power: "+
+ (p&&p.power?p.power+" • "+p.ticks:"None")+
+ (eventTicks>0?" | 🌟 BONUS EVENT":"");
+}
+
+function occupied(x,y){
+ return Object.values(players).some(p=>
+ p.alive&&p.body.some(s=>s.x===x&&s.y===y));
+}
+
+function freeCell(){
+ for(let i=0;i<600;i++){
+  const x=Math.floor(Math.random()*N);
+  const y=Math.floor(Math.random()*N);
+  if(!occupied(x,y)&&
+   !items.some(v=>v.x===x&&v.y===y))return{x,y};
+ }
+ return null;
+}
+
+function spawn(type){
+ const pos=freeCell();
+ if(pos)items.push({...pos,type});
+}
+
+function makePlayer(id,index,bot=false){
+ const starts=[
+ [5,5,1,0],[18,18,-1,0],
+ [18,5,-1,0],[5,18,1,0],
+ [12,12,1,0],[12,8,-1,0]
+ ];
+ const [x,y,dx,dy]=starts[index%starts.length];
+ const body=[];
+ for(let i=0;i<4;i++)body.push({x:x-i*dx,y:y-i*dy});
+ return{
+ id,index,bot,body,dx,dy,nx:dx,ny:dy,
+ alive:true,score:0,level:1,eaten:0,
+ earned:0,power:"",ticks:0,turned:false
+ };
+}
+
+function initItems(){
+ items=[];
+ for(let i=0;i<8;i++)spawn("food");
+ for(let i=0;i<5;i++)spawn("coin");
+ for(let i=0;i<2;i++)spawn("power");
+}
+
+function resetSolo(){
+ myId="me";
+ players={me:makePlayer("me",0)};
+ players.bot1=makePlayer("bot1",1,true);
+ players.bot2=makePlayer("bot2",2,true);
+ frame=0;eventTicks=0;lastReward=0;
+ particles=[];
+ initItems();
+ stats();draw();
+}
+
+function stop(){
+ clearInterval(timer);
+ timer=null;playing=false;
+}
+
+function run(){
+ stop();
+ playing=true;state="playing";hide();
+ timer=setInterval(()=>{
+  if(!playing||role==="guest")return;
+  step();
+  if(role==="host")broadcast();
+ },140);
+}
+
+function endGame(){
+ const p=players[myId];
+ if(!p)return;
+ saveReward();stats();
+ overlay("GAME OVER","Score: "+p.score+" • Play again!");
+ if(role==="solo"){stop();state="over"}
+}
+
+function direction(id,dx,dy){
+ const p=players[id];
+ if(!p||!p.alive||!playing||p.turned)return;
+ if(dx===-p.dx&&dy===-p.dy)return;
+ if(dx===p.dx&&dy===p.dy)return;
+ p.nx=dx;p.ny=dy;p.turned=true;
+}
+
+function input(dx,dy){
+ if(role==="guest"){
+  if(hostConn&&hostConn.open)
+   hostConn.send({type:"direction",dx,dy});
+ }else direction(myId,dx,dy);
+}
+
+function botMove(p){
+ const options=[[1,0],[-1,0],[0,1],[0,-1]];
+ let valid=options.filter(([dx,dy])=>{
+  if(dx===-p.dx&&dy===-p.dy)return false;
+  const x=p.body[0].x+dx,y=p.body[0].y+dy;
+  return x>=0&&y>=0&&x<N&&y<N&&!occupied(x,y);
+ });
+ if(!valid.length)return;
+ const targets=items.filter(v=>v.type==="food"||v.type==="coin");
+ valid.sort((a,b)=>{
+  const h=p.body[0];
+  const cost=d=>targets.length?
+   Math.min(...targets.map(v=>
+    Math.abs(v.x-h.x-d[0])+Math.abs(v.y-h.y-d[1])
+   )):0;
+  return cost(a)-cost(b);
+ });
+ p.nx=valid[0][0];p.ny=valid[0][1];
+}
+
+function burst(x,y,color){
+ for(let i=0;i<18;i++){
+  const a=Math.random()*Math.PI*2;
+  const speed=1+Math.random()*4;
+  particles.push({
+   x:x*C+C/2,y:y*C+C/2,
+   vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,
+   life:18+Math.random()*12,color
+  });
+ }
+ if(particles.length>350)particles.splice(0,100);
+}
+
+function step(){
+ frame++;
+ if(eventTicks>0)eventTicks--;
+
+ if(frame%180===0){
+  eventTicks=45;
+  for(let i=0;i<8;i++)spawn("coin");
+  message("🌟 BONUS EVENT! Extra coins!");
+ }
+
+ const all=Object.values(players).filter(p=>p.alive);
+ const moves=[];
+
+ for(const p of all){
+  if(p.bot)botMove(p);
+  p.dx=p.nx;p.dy=p.ny;p.turned=false;
+  const h={x:p.body[0].x+p.dx,y:p.body[0].y+p.dy};
+  if(h.x<0||h.y<0||h.x>=N||h.y>=N){
+   if(p.power==="Shield"){
+    h.x=(h.x+N)%N;h.y=(h.y+N)%N;
+    p.power="";p.ticks=0;
+   }else{p.alive=false;continue}
+  }
+  moves.push({p,h});
+ }
+
+ for(const {p,h} of moves){
+  if(!p.alive)continue;
+  const headOn=moves.some(m=>m.p!==p&&same(m.h,h));
+  const hit=all.some(q=>q.body.some(s=>same(s,h)));
+  if(headOn||hit){
+   if(p.power==="Shield"&&!headOn){
+    p.power="";p.ticks=0;
+    p.alive=false;
+   }else p.alive=false;
+  }
+ }
+
+ for(const {p,h} of moves){
+  if(!p.alive)continue;
+  p.body.unshift(h);
+  let idx=items.findIndex(v=>same(v,h));
+
+  if(idx<0&&p.power==="Magnet"){
+   idx=items.findIndex(v=>v.type==="coin"&&
+    Math.abs(v.x-h.x)+Math.abs(v.y-h.y)<=3);
+  }
+
+  let grow=false;
+  if(idx>=0){
+   const item=items.splice(idx,1)[0];
+   if(item.type==="food"){
+    p.score+=10;p.earned+=2;p.eaten++;
+    p.level=1+Math.floor(p.eaten/5);
+    grow=true;
+    burst(h.x,h.y,"#ff6688");
+    spawn("food");
+    if(p.eaten%5===0){
+     p.earned+=10;
+     if(p.id===myId)message("⚡ Level Up! +10 Coins");
+    }
+   }else if(item.type==="coin"){
+    p.earned+=eventTicks>0?10:5;
+    p.score+=5;
+    burst(h.x,h.y,"#ffd45b");
+    spawn("coin");
+   }else{
+    const powers=["Shield","Magnet","Boost"];
+    p.power=powers[Math.floor(Math.random()*3)];
+    p.ticks=50;
+    burst(h.x,h.y,"#b477ff");
+    spawn("power");
+    if(p.id===myId)message("⚡ "+p.power+" activated!");
+   }
+  }
+
+  if(!grow)p.body.pop();
+  if(p.ticks>0){
+   p.ticks--;
+   if(p.ticks===0)p.power="";
+  }
+ }
+
+ saveReward();stats();
+ const me=players[myId];
+ if(me&&!me.alive)endGame();
+}
+
+function round(x,y,w,h,r,color,glow=0){
+ ctx.save();
+ ctx.fillStyle=color;
+ ctx.shadowColor=color;
+ ctx.shadowBlur=glow;
+ ctx.beginPath();
+ ctx.roundRect(x,y,w,h,r);
+ ctx.fill();
+ ctx.restore();
+}
+
+function orb(x,y,r,color){
+ ctx.save();
+ ctx.shadowColor=color;ctx.shadowBlur=18;
+ const g=ctx.createRadialGradient(x-4,y-5,1,x,y,r);
+ g.addColorStop(0,"#ffffff");
+ g.addColorStop(.35,color);
+ g.addColorStop(1,color+"66");
+ ctx.fillStyle=g;
+ ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
+ ctx.fill();ctx.restore();
+}
+
+function draw(){
+ const m=maps[map]||maps[0];
+ const bg=ctx.createRadialGradient(360,280,20,360,360,510);
+ bg.addColorStop(0,m.grid);bg.addColorStop(1,m.bg);
+ ctx.fillStyle=bg;ctx.fillRect(0,0,S,S);
+
+ ctx.strokeStyle=m.grid;ctx.lineWidth=1;
+ for(let i=0;i<=N;i++){
+  ctx.beginPath();ctx.moveTo(i*C,0);ctx.lineTo(i*C,S);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(0,i*C);ctx.lineTo(S,i*C);ctx.stroke();
+ }
+
+ for(const v of items){
+  const x=v.x*C+15,y=v.y*C+15;
+  if(v.type==="food")orb(x,y,10,"#ff527e");
+  if(v.type==="coin"){
+   orb(x,y,11,"#ffd34f");
+   ctx.fillStyle="#795000";
+   ctx.font="bold 16px Arial";ctx.textAlign="center";
+   ctx.fillText("$",x,y+5);
+  }
+  if(v.type==="power"){
+   orb(x,y,12,"#b66bff");
+   ctx.fillStyle="white";ctx.font="bold 16px Arial";
+   ctx.textAlign="center";ctx.fillText("⚡",x,y+5);
+  }
+ }
+
+ for(const p of Object.values(players)){
+  if(!p.alive)continue;
+  const col=p.bot?"#ff697d":palette[p.index%4];
+
+  for(let i=p.body.length-1;i>=0;i--){
+   const s=p.body[i],x=s.x*C+1,y=s.y*C+1;
+   round(x,y,28,28,10,col,i===0?18:3);
+   round(x+4,y+3,19,5,3,"#ffffff55");
+  }
+
+  const h=p.body[0],x=h.x*C+15,y=h.y*C+15;
+  for(const side of [-1,1]){
+   ctx.fillStyle="#08101a";
+   ctx.beginPath();
+   ctx.arc(x+p.dx*6-p.dy*side*6,
+    y+p.dy*6+p.dx*side*6,3.5,0,Math.PI*2);
+   ctx.fill();
+  }
+
+  if(p.power==="Shield"){
+   ctx.strokeStyle="#8be9ff";ctx.lineWidth=3;
+   ctx.beginPath();ctx.arc(x,y,20,0,Math.PI*2);ctx.stroke();
+  }
+
+  ctx.font="bold 12px Arial";ctx.textAlign="center";
+  ctx.fillStyle="white";
+  ctx.fillText(p.id===myId?"YOU":p.bot?"BOT":"P"+(p.index+1),
+   x,Math.max(13,y-19));
+ }
+
+ ctx.strokeStyle=m.glow;ctx.lineWidth=3;
+ ctx.strokeRect(2,2,S-4,S-4);
+}
+
+function effects(){
+ for(const p of particles){
+  p.x+=p.vx;p.y+=p.vy;p.life--;
+  ctx.globalAlpha=Math.max(0,p.life/30);
+  ctx.fillStyle=p.color;
+  ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fill();
+ }
+ ctx.globalAlpha=1;
+ particles=particles.filter(p=>p.life>0);
+}
+
+function animate(){
+ draw();effects();
+ requestAnimationFrame(animate);
+}
+
+function broadcast(){
+ if(role!=="host")return;
+ const data={type:"state",players,items,map,frame,eventTicks,playing};
+ connections.forEach(c=>{
+  if(c.open)c.send(data);
+ });
+}
+
+function leaveRoom(){
+ stop();
+ role="solo";
+ if(hostConn){hostConn.close();hostConn=null}
+ connections.forEach(c=>c.close());connections=[];
+ if(peer){peer.destroy();peer=null}
+ room="";state="ready";
+ resetSolo();
+ status("Offline — Solo Mode");
+ overlay("SNAKE ARENA","Choose Solo or Multiplayer");
+}
+
+function solo(){
+ leaveRoom();
+ run();status("Solo Mode — Computer opponents");
+}
+
+function roomCode(){
+ const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+ let s="";
+ for(let i=0;i<6;i++)s+=chars[Math.floor(Math.random()*chars.length)];
+ return s;
+}
+
+function bindConnection(c){
+ c.on("data",d=>{
+  if(!d||typeof d!=="object")return;
+  if(role==="host"&&d.type==="direction"){
+   if(Number.isInteger(d.dx)&&Number.isInteger(d.dy)&&
+    Math.abs(d.dx)+Math.abs(d.dy)===1)
+    direction(c.peer,d.dx,d.dy);
+  }
+  if(role==="guest"&&d.type==="state"){
+   if(!d.players||!Array.isArray(d.items))return;
+   players=d.players;items=d.items;
+   if(Number.isInteger(d.map)&&maps[d.map])map=d.map;
+   eventTicks=d.eventTicks||0;
+   playing=!!d.playing;
+   saveReward();stats();
+   const p=players[myId];
+   if(p&&p.alive)hide();
+   else if(p)overlay("GAME OVER","Score: "+p.score);
+  }
+ });
+ c.on("close",()=>{
+  if(role==="host"){
+   connections=connections.filter(x=>x!==c);
+   delete players[c.peer];
+   status("Room: "+room+" • Players: "+Object.keys(players).length+"/4");
+  }else if(role==="guest"){
+   playing=false;overlay("DISCONNECTED","Host disconnected");
+   status("Connection closed");
+  }
+ });
+ c.on("error",()=>message("Connection error. Try again."));
+}
+
+$("host").onclick=()=>{
+ if(typeof Peer==="undefined"){message("Internet required.");return}
+ leaveRoom();
+ role="host";room=roomCode();
+ players={me:makePlayer("me",0)};
+ initItems();stats();
+ status("Creating room...");
+ peer=new Peer("leondrax-"+room);
+ peer.on("open",()=>{
+  status("Room: "+room+" • Players: 1/4");
+  message("Share code: "+room);run();
+ });
+ peer.on("connection",c=>{
+  c.on("open",()=>{
+   const used=Object.values(players).map(p=>p.index);
+   const index=[1,2,3].find(i=>!used.includes(i));
+   if(index===undefined){c.close();return}
+   players[c.peer]=makePlayer(c.peer,index);
+   connections.push(c);bindConnection(c);
+   status("Room: "+room+" • Players: "+Object.keys(players).length+"/4");
+   broadcast();
+  });
+ });
+ peer.on("error",e=>message("Room error: "+e.type));
+};
+
+$("join").onclick=()=>{
+ const r=$("roomInput").value.trim().toUpperCase();
+ if(!/^[A-Z0-9]{6}$/.test(r)){
+  message("Enter a valid 6-character code.");return;
+ }
+ if(typeof Peer==="undefined"){message("Internet required.");return}
+ leaveRoom();role="guest";room=r;
+ status("Connecting...");
+ peer=new Peer();
+ peer.on("open",id=>{
+  myId=id;players={};items=[];
+  hostConn=peer.connect("leondrax-"+room,{reliable:true});
+  bindConnection(hostConn);
+  hostConn.on("open",()=>{
+   status("Connected to Room: "+room);
+   message("Multiplayer connected!");
+  });
+ });
+ peer.on("error",e=>{
+  status("Connection failed");
+  message("Check room code and internet: "+e.type);
+ });
+};
+
+$("copy").onclick=async()=>{
+ if(!room){message("Create a room first.");return}
+ try{
+  await navigator.clipboard.writeText(room);
+  message("Code copied: "+room);
+ }catch(e){message("Room code: "+room)}
+};
+
+$("leave").onclick=leaveRoom;
+$("solo").onclick=solo;
+$("pause").onclick=()=>{
+ if(role!=="solo"){message("Online rooms cannot be paused.");return}
+ if(playing){
+  stop();state="paused";overlay("PAUSED","Press Resume");
+  $("pause").textContent="▶ Resume";
+ }else if(state==="paused"){
+  run();$("pause").textContent="⏸ Pause";
+ }
+};
+$("restart").onclick=()=>{
+ if(role!=="solo"){message("Leave room before restarting.");return}
+ $("pause").textContent="⏸ Pause";solo();
+};
+
+const dirs={
+ up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]
+};
+
+document.querySelectorAll("[data-dir]").forEach(b=>{
+ b.onpointerdown=e=>{
+  e.preventDefault();input(...dirs[b.dataset.dir]);
+ };
+});
+
+window.addEventListener("keydown",e=>{
+ const k={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",
+ ArrowRight:"right",w:"up",s:"down",a:"left",d:"right"};
+ if(k[e.key]&&playing&&document.activeElement.tagName!=="INPUT"){
+  e.preventDefault();input(...dirs[k[e.key]]);
+ }
+});
+
+let touch=null;
+canvas.onpointerdown=e=>{
+ touch={x:e.clientX,y:e.clientY};
+ canvas.setPointerCapture(e.pointerId);
+};
+canvas.onpointerup=e=>{
+ if(!touch)return;
+ const dx=e.clientX-touch.x,dy=e.clientY-touch.y;
+ touch=null;
+ if(Math.max(Math.abs(dx)
